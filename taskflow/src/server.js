@@ -6,7 +6,11 @@ const { connectRedis } = require('./config/redis');
 const { startReminderJob } = require('./jobs/reminders');
 
 const app = express();
-app.use(cors());
+const allowedOrigins = process.env.CORS_ORIGIN
+  ?.split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+app.use(cors(allowedOrigins?.length ? { origin: allowedOrigins } : undefined));
 app.use(express.json({ limit: '2mb' }));
 
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
@@ -19,8 +23,8 @@ connectRedis();
 const port = process.env.PORT || 5000;
 
 connectDB().then(() => {
-  app.listen(process.env.PORT, () =>
-    console.log(`Server on port ${process.env.PORT}`)
+  app.listen(port, () =>
+    console.log(`Server on port ${port}`)
   );
   startReminderJob();
 });
