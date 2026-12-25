@@ -14,7 +14,7 @@ export default function Dashboard({ user, onLogout, onUserUpdate }) {
   const [tasks, setTasks] = useState([]);
   const [stats, setStats] = useState(null);
   const [filter, setFilter] = useState('all');
-  const [form, setForm] = useState({ title: '', description: '', deadline: '' });
+  const [form, setForm] = useState({ title: '', description: '', deadline: '', priority: 'medium' });
   const [error, setError] = useState('');
   const [showProfile, setShowProfile] = useState(false);
 
@@ -34,11 +34,14 @@ export default function Dashboard({ user, onLogout, onUserUpdate }) {
   const addTask = async (e) => {
     e.preventDefault();
     try {
-      const body = { title: form.title, description: form.description };
+      const priority = new FormData(e.currentTarget).get('priority');
+      const body = { title: form.title, description: form.description, priority };
       if (form.deadline) body.deadline = form.deadline;
-      await api('/tasks', { method: 'POST', body });
-      setForm({ title: '', description: '', deadline: '' });
-      load();
+      const task = await api('/tasks', { method: 'POST', body });
+      if (filter === 'all' || filter === 'pending')
+        setTasks((currentTasks) => [task, ...currentTasks]);
+      setForm({ title: '', description: '', deadline: '', priority: 'medium' });
+      setStats(await api('/tasks/stats'));
     } catch (err) {
       setError(err.message);
     }
@@ -47,6 +50,17 @@ export default function Dashboard({ user, onLogout, onUserUpdate }) {
   const setStatus = async (id, status) => {
     await api(`/tasks/${id}`, { method: 'PUT', body: { status } });
     load();
+  };
+
+  const setPriority = async (id, priority) => {
+    try {
+      const task = await api(`/tasks/${id}`, { method: 'PUT', body: { priority } });
+      setTasks((currentTasks) =>
+        currentTasks.map((currentTask) => currentTask._id === id ? task : currentTask)
+      );
+    } catch (err) {
+      setError(err.message);
+    }
   };
 
   const remove = async (id) => {
@@ -95,6 +109,12 @@ export default function Dashboard({ user, onLogout, onUserUpdate }) {
         <div className="row">
           <input type="date" value={form.deadline}
             onChange={(e) => setForm({ ...form, deadline: e.target.value })} />
+          <select name="priority" aria-label="Task priority" value={form.priority}
+            onChange={(e) => setForm({ ...form, priority: e.target.value })}>
+            <option value="low">Low priority</option>
+            <option value="medium">Medium priority</option>
+            <option value="high">High priority</option>
+          </select>
           <button type="submit">+ Add task</button>
         </div>
       </form>
@@ -116,6 +136,9 @@ export default function Dashboard({ user, onLogout, onUserUpdate }) {
           <div className="info">
             <h3>{t.title}</h3>
             {t.description && <p>{t.description}</p>}
+            <small className={`priority ${t.priority || 'medium'}`}>
+              {t.priority || 'medium'} priority
+            </small>
             {t.deadline && (
               <small className={isOverdue(t) ? 'overdue' : ''}>
                 📅 Due {t.deadline.slice(0, 10)} {isOverdue(t) && '(overdue)'}
@@ -123,6 +146,12 @@ export default function Dashboard({ user, onLogout, onUserUpdate }) {
             )}
           </div>
           <div className="actions">
+            <select aria-label={`Priority for ${t.title}`} value={t.priority || 'medium'}
+              onChange={(e) => setPriority(t._id, e.target.value)}>
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+            </select>
             <select value={t.status} onChange={(e) => setStatus(t._id, e.target.value)}>
               <option value="pending">pending</option>
               <option value="in-progress">in-progress</option>
