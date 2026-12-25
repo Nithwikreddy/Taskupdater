@@ -5,6 +5,11 @@ import Profile from './Profile';
 
 const FILTERS = ['all', 'pending', 'in-progress', 'completed'];
 
+const fetchDashboard = (filter) => {
+  const query = filter === 'all' ? '' : `?status=${filter}`;
+  return Promise.all([api(`/tasks${query}`), api('/tasks/stats')]);
+};
+
 const greeting = () => {
   const h = new Date().getHours();
   return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
@@ -20,8 +25,7 @@ export default function Dashboard({ user, onLogout, onUserUpdate }) {
 
   const load = async () => {
     try {
-      const query = filter === 'all' ? '' : `?status=${filter}`;
-      const [t, s] = await Promise.all([api(`/tasks${query}`), api('/tasks/stats')]);
+      const [t, s] = await fetchDashboard(filter);
       setTasks(t);
       setStats(s);
     } catch (err) {
@@ -29,7 +33,17 @@ export default function Dashboard({ user, onLogout, onUserUpdate }) {
     }
   };
 
-  useEffect(() => { load(); }, [filter]);
+  useEffect(() => {
+    let current = true;
+    fetchDashboard(filter).then(([t, s]) => {
+      if (!current) return;
+      setTasks(t);
+      setStats(s);
+    }).catch((err) => {
+      if (current) setError(err.message);
+    });
+    return () => { current = false; };
+  }, [filter]);
 
   const addTask = async (e) => {
     e.preventDefault();
