@@ -6,6 +6,8 @@ const { cached, invalidate } = require('../utils/cache');
 
 router.use(auth);
 
+const priorities = ['low', 'medium', 'high'];
+
 const validId = (req, res, next) => {
   if (!mongoose.isValidObjectId(req.params.id))
     return res.status(400).json({ message: 'Invalid task id' });
@@ -68,9 +70,11 @@ router.get('/', async (req, res) => {
 // CREATE
 router.post('/', async (req, res) => {
   try {
-    const { title, description, deadline } = req.body;
+    const { title, description, deadline, priority } = req.body;
     if (!title) return res.status(400).json({ message: 'Title is required' });
-    const task = await Task.create({ user: req.userId, title, description, deadline });
+    if (priority !== undefined && !priorities.includes(priority))
+      return res.status(400).json({ message: 'Invalid task priority' });
+    const task = await Task.create({ user: req.userId, title, description, deadline, priority });
     await invalidate(req.userId);
     res.status(201).json(task);
   } catch (e) {
@@ -92,8 +96,10 @@ router.get('/:id', validId, async (req, res) => {
 // UPDATE
 router.put('/:id', validId, async (req, res) => {
   try {
-    const { title, description, status, deadline } = req.body;
-    const update = { title, description, status, deadline };
+    const { title, description, status, deadline, priority } = req.body;
+    if (priority !== undefined && !priorities.includes(priority))
+      return res.status(400).json({ message: 'Invalid task priority' });
+    const update = { title, description, status, deadline, priority };
     Object.keys(update).forEach((k) => update[k] === undefined && delete update[k]);
     if (update.deadline !== undefined) update.reminderSent = false;
 
